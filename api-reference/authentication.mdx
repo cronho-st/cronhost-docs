@@ -39,13 +39,16 @@ curl -X GET "https://cronho.st/api/v1/schedules" \
 
 ## Error Responses
 
+Authentication failures return HTTP `401` with the code `UNAUTHORIZED`. The
+`message` field describes the specific cause.
+
 ### Missing API Key
 
 ```json
 {
   "error": {
-    "message": "API key is required",
-    "code": "MISSING_API_KEY"
+    "message": "Missing x-api-key header",
+    "code": "UNAUTHORIZED"
   }
 }
 ```
@@ -58,20 +61,20 @@ curl -X GET "https://cronho.st/api/v1/schedules" \
 {
   "error": {
     "message": "Invalid API key",
-    "code": "INVALID_API_KEY"
+    "code": "UNAUTHORIZED"
   }
 }
 ```
 
 **Status Code:** `401 Unauthorized`
 
-### Expired API Key
+### Disabled API Key
 
 ```json
 {
   "error": {
-    "message": "API key has expired",
-    "code": "EXPIRED_API_KEY"
+    "message": "API key is disabled",
+    "code": "UNAUTHORIZED"
   }
 }
 ```

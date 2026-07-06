@@ -145,7 +145,7 @@ curl -H "x-api-key: YOUR_API_KEY" \
 
 ```bash
 curl -H "x-api-key: YOUR_API_KEY" \
-  "https://cronho.st/api/v1/jobs?scheduleId=SCHEDULE_ID&limit=10"
+  "https://cronho.st/api/v1/jobs?scheduleId=SCHEDULE_ID&pageSize=10"
 ```
 
 ### Using the SDK
@@ -155,10 +155,10 @@ curl -H "x-api-key: YOUR_API_KEY" \
 const schedule = await cronhost.getSchedule("SCHEDULE_ID");
 console.log("Next run:", schedule.nextRunAtUtc);
 
-// Get recent jobs
-const jobs = await cronhost.getJobs({
+// Get recent jobs (paginated; scheduleId is required)
+const { jobs } = await cronhost.getJobs({
   scheduleId: "SCHEDULE_ID",
-  limit: 10,
+  pageSize: 10,
 });
 
 jobs.forEach((job) => {
@@ -248,8 +248,8 @@ await cronhost.toggleSchedule("SCHEDULE_ID", true);
 
 ```typescript
 // Trigger immediately for testing
-const job = await cronhost.triggerSchedule("SCHEDULE_ID");
-console.log("Triggered job:", job.id);
+const jobId = await cronhost.triggerSchedule("SCHEDULE_ID");
+console.log("Triggered job:", jobId);
 ```
 
 ## 7. Error Handling

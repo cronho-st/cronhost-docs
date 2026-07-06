@@ -50,6 +50,7 @@ const schedule = await cronhost.createSchedule({
   },
   maxRetries: 3,
   timeoutSeconds: 30,
+  expectedStatusCodes: "200-299,410", // optional
 });
 ```
 
@@ -63,10 +64,45 @@ const schedule = await cronhost.createSchedule({
 - `httpMethod` ("GET" | "POST" | "PUT" | "DELETE" | "PATCH", required): HTTP method to use
 - `body` (string, optional): Request body for POST/PUT/PATCH requests
 - `headers` (`Record<string, string>`, optional): HTTP headers to include in the request
-- `maxRetries` (number, optional): Maximum number of retry attempts (default: 3)
-- `timeoutSeconds` (number, optional): Request timeout in seconds (default: 30)
+- `maxRetries` (number, optional): Total attempts including the first, clamped to 1-10 (default: 3)
+- `timeoutSeconds` (number, optional): Request timeout in seconds, clamped to 1-300 (default: 30)
+- `expectedStatusCodes` (string, optional): Comma-separated 3-digit codes/ranges counted as success (e.g. `"200-299,410"`). Omit or leave blank for the default rule (status below 400)
+
+See the [Execution Model](/execution-model) for how success, retries, and quota
+work.
 
 **Returns:** `Promise<Schedule>`
+
+## Bulk Create Schedules
+
+Pass an array (1-1000 items) to `createSchedule` to create many schedules in one
+request. Validation is all-or-nothing: if any entry is invalid or the batch
+exceeds a plan limit, none are created.
+
+```typescript
+const result = await cronhost.createSchedule([
+  {
+    name: "Morning Sync",
+    cronExpression: "0 6 * * *",
+    timezone: "UTC",
+    endpoint: "https://api.example.com/sync",
+    httpMethod: "POST",
+  },
+  {
+    name: "Nightly Cleanup",
+    cronExpression: "0 2 * * *",
+    timezone: "UTC",
+    endpoint: "https://api.example.com/cleanup",
+    httpMethod: "POST",
+  },
+]);
+
+console.log(result.count); // 2
+console.log(result.schedules); // [{ id, name }, ...]
+```
+
+**Returns:** `Promise<BulkCreateResponse>` where `BulkCreateResponse` is
+`{ count: number; schedules: { id: string; name: string }[] }`
 
 ## Update Schedule
 
@@ -95,8 +131,9 @@ const updatedSchedule = await cronhost.updateSchedule("schedule-id", {
 - `httpMethod` ("GET" | "POST" | "PUT" | "DELETE" | "PATCH"): Update HTTP method
 - `body` (string): Update request body
 - `headers` (`Record<string, string>`): Update HTTP headers
-- `maxRetries` (number): Update retry limit
-- `timeoutSeconds` (number): Update timeout
+- `maxRetries` (number): Total attempts including the first, clamped to 1-10
+- `timeoutSeconds` (number): Request timeout in seconds, clamped to 1-300
+- `expectedStatusCodes` (string): Comma-separated codes/ranges counted as success. Pass `""` to clear back to the default rule (status below 400)
 
 **Returns:** `Promise<Schedule>`
 
@@ -138,14 +175,16 @@ const enabledSchedule = await cronhost.toggleSchedule("schedule-id", true);
 Manually trigger a schedule to run immediately, regardless of its cron schedule.
 
 ```typescript
-const job = await cronhost.triggerSchedule("schedule-id");
+const jobId = await cronhost.triggerSchedule("schedule-id");
+const job = await cronhost.getJob(jobId); // fetch details if needed
 ```
 
 **Parameters:**
 
 - `id` (string, required): The unique identifier of the schedule to trigger
 
-**Returns:** `Promise<Job>` - Returns the created job that will execute the request
+**Returns:** `Promise<string>` - the id of the newly created job. Fetch its
+details with `getJob(id)`.
 
 ## Example: Complete Schedule Workflow
 
@@ -181,8 +220,8 @@ async function scheduleWorkflow() {
     });
 
     // Trigger it immediately for testing
-    const job = await cronhost.triggerSchedule(schedule.id);
-    console.log("Triggered job:", job.id);
+    const jobId = await cronhost.triggerSchedule(schedule.id);
+    console.log("Triggered job:", jobId);
 
     // Disable the schedule temporarily
     await cronhost.toggleSchedule(schedule.id, false);

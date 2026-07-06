@@ -24,6 +24,10 @@ With the Cronhost API, you can:
 - **Control execution** by enabling, disabling, or manually triggering schedules
 - **Monitor jobs** to track execution history, success rates, and error details
 - **Query job history** with filtering and pagination
+- **Configure notifications** with reusable channels and per-schedule alert preferences
+
+For how Cronhost decides success and failure, when it retries, and how
+executions count toward your plan, see the [Execution Model](/execution-model).
 
 ## Quick Example
 
@@ -79,14 +83,8 @@ A job represents a **single execution** of a schedule. Jobs track:
 
 ## Rate Limits
 
-The API has the following rate limits:
-- **100 requests per minute** per API key
-- **1000 requests per hour** per API key
-
-Rate limit headers are included in all responses:
-- `X-RateLimit-Limit`: Your rate limit ceiling
-- `X-RateLimit-Remaining`: Number of requests left in current window
-- `X-RateLimit-Reset`: UTC timestamp when the rate limit resets
+Each API key is limited to **1,000 requests per minute**. Requests beyond that
+are rejected until the one-minute window resets.
 
 ## Support
 

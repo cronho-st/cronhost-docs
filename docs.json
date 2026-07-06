@@ -19,7 +19,7 @@
           },
           {
             "group": "Reference",
-            "pages": ["timezones"]
+            "pages": ["execution-model", "plans", "timezones"]
           }
         ]
       },
@@ -32,7 +32,11 @@
           },
           {
             "group": "Core Features",
-            "pages": ["sdk-reference/schedules", "sdk-reference/jobs"]
+            "pages": [
+              "sdk-reference/schedules",
+              "sdk-reference/jobs",
+              "sdk-reference/notifications"
+            ]
           },
           {
             "group": "Reference",
@@ -56,6 +60,7 @@
             "pages": [
               "api-reference/schedule/list-schedules",
               "api-reference/schedule/create-schedule",
+              "api-reference/schedule/bulk-create-schedules",
               "api-reference/schedule/get-schedule",
               "api-reference/schedule/update-schedule",
               "api-reference/schedule/delete-schedule",
@@ -68,6 +73,24 @@
             "pages": [
               "api-reference/job/list-jobs",
               "api-reference/job/get-job"
+            ]
+          },
+          {
+            "group": "Notification Channel Endpoints",
+            "pages": [
+              "api-reference/notification-channel/list-notification-channels",
+              "api-reference/notification-channel/create-notification-channel",
+              "api-reference/notification-channel/get-notification-channel",
+              "api-reference/notification-channel/update-notification-channel",
+              "api-reference/notification-channel/delete-notification-channel",
+              "api-reference/notification-channel/verify-notification-channel"
+            ]
+          },
+          {
+            "group": "Schedule Notification Endpoints",
+            "pages": [
+              "api-reference/schedule/get-schedule-notifications",
+              "api-reference/schedule/set-schedule-notifications"
             ]
           }
         ]

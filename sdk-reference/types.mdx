@@ -42,8 +42,9 @@ interface Schedule {
   lastRunAtUtc?: Date; // Last execution time (if any)
   createdAt: Date; // Schedule creation timestamp
   updatedAt: Date; // Last modification timestamp
-  maxRetries: number; // Maximum retry attempts
-  timeoutSeconds: number; // Request timeout in seconds
+  maxRetries: number; // Total attempts including the first (1-10)
+  timeoutSeconds: number; // Request timeout in seconds (1-300)
+  expectedStatusCodes?: string | null; // Codes counted as success; null = default (< 400)
 }
 ```
 
@@ -88,8 +89,9 @@ interface CreateScheduleData {
   httpMethod: "GET" | "POST" | "PUT" | "DELETE" | "PATCH"; // HTTP method (required)
   body?: string; // Request body
   headers?: Record<string, string>; // HTTP headers as key-value pairs
-  maxRetries?: number; // Retry limit (optional, default varies)
-  timeoutSeconds?: number; // Timeout in seconds (optional, default varies)
+  maxRetries?: number; // Total attempts including the first, clamped to 1-10 (default 3)
+  timeoutSeconds?: number; // Timeout in seconds, clamped to 1-300 (default 30)
+  expectedStatusCodes?: string; // Codes counted as success (e.g. "200-299,410")
 }
 ```
 
@@ -107,21 +109,36 @@ interface UpdateScheduleData {
   httpMethod?: "GET" | "POST" | "PUT" | "DELETE" | "PATCH"; // Update HTTP method
   body?: string; // Update request body
   headers?: Record<string, string>; // Update HTTP headers
-  maxRetries?: number; // Update retry limit
-  timeoutSeconds?: number; // Update timeout
+  maxRetries?: number; // Total attempts including the first, clamped to 1-10
+  timeoutSeconds?: number; // Timeout in seconds, clamped to 1-300
+  expectedStatusCodes?: string; // Codes counted as success; "" clears to default
 }
 ```
 
 ### GetJobsParams
 
-Parameters for filtering and paginating job queries.
+Parameters for filtering and paginating a schedule's job history.
 
 ```typescript
 interface GetJobsParams {
-  scheduleId?: string; // Filter by schedule ID
+  scheduleId: string; // Required: the schedule whose jobs to list
   status?: "PENDING" | "RUNNING" | "SUCCESS" | "FAILED"; // Filter by status
-  page?: number; // Page number (default: 1)
-  limit?: number; // Items per page (default: 10, max: 100)
+  page?: number; // Page number, 1-based (default: 1)
+  pageSize?: number; // Items per page (default: 20, max: 100)
+}
+```
+
+### JobsPage
+
+Paginated result returned by `getJobs`.
+
+```typescript
+interface JobsPage {
+  jobs: Job[]; // Jobs on the current page
+  page: number; // Current page number (1-based)
+  pageSize: number; // Items per page
+  totalPages: number; // Total number of pages
+  total: number; // Total jobs matching the query
 }
 ```
 
@@ -150,6 +167,85 @@ interface ApiError {
     code: string; // Error code for programmatic handling
     details?: any; // Additional error details (e.g., validation errors)
   };
+}
+```
+
+## Notification Types
+
+### NotificationChannel
+
+A destination that receives schedule alerts. Secrets (webhook URLs, bot tokens)
+are never returned.
+
+```typescript
+type NotificationChannelType = "email" | "slack" | "discord" | "telegram";
+
+interface NotificationChannel {
+  id: string;
+  type: NotificationChannelType;
+  verified: boolean; // Only verified channels can be attached to a schedule
+  label: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+```
+
+### CreateNotificationChannelData
+
+Discriminated union on `type`; the `config` shape depends on the channel type.
+
+```typescript
+interface EmailChannelConfig {
+  to: string;
+}
+interface WebhookChannelConfig {
+  webhookUrl: string;
+} // slack, discord
+interface TelegramChannelConfig {
+  botToken: string;
+  chatId?: string; // discovered during verification if omitted
+}
+
+type CreateNotificationChannelData =
+  | { type: "email"; label: string; config: EmailChannelConfig }
+  | { type: "slack"; label: string; config: WebhookChannelConfig }
+  | { type: "discord"; label: string; config: WebhookChannelConfig }
+  | { type: "telegram"; label: string; config: TelegramChannelConfig };
+```
+
+### UpdateNotificationChannelData
+
+The channel `type` is immutable; only the label and/or config can change.
+
+```typescript
+interface UpdateNotificationChannelData {
+  label?: string;
+  config?: Record<string, unknown>;
+}
+```
+
+### Schedule notification preferences
+
+```typescript
+type NotifyOn = "none" | "success" | "failure" | "both";
+
+interface PreferenceChannelRef {
+  channelId: string;
+  type: NotificationChannelType;
+  label: string;
+  verified: boolean;
+}
+
+interface ScheduleNotificationPreference {
+  scheduleId: string;
+  notifyOn: NotifyOn;
+  channels: PreferenceChannelRef[];
+  warning?: string | null; // non-blocking advisory
+}
+
+interface SetScheduleNotificationData {
+  notifyOn: NotifyOn;
+  channelIds?: string[]; // required when notifyOn is not "none"
 }
 ```
 
@@ -205,12 +301,12 @@ const jobParams: GetJobsParams = {
   scheduleId: "schedule-123",
   status: "FAILED",
   page: 1,
-  limit: 20,
+  pageSize: 20,
 };
 
-const failedJobs: Job[] = await cronhost.getJobs(jobParams);
+const { jobs } = await cronhost.getJobs(jobParams);
 
-failedJobs.forEach((job: Job) => {
+jobs.forEach((job: Job) => {
   console.log(`Job ${job.id} failed: ${job.errorMessage}`);
 });
 ```

@@ -170,6 +170,92 @@
         }
       }
     },
+    "/schedules/bulk": {
+      "post": {
+        "summary": "Bulk Create Schedules",
+        "description": "Create multiple schedules in a single request. The body is a JSON array of schedule objects (1-1000). Validation is all-or-nothing: if any entry is invalid or the batch exceeds a plan limit, no schedules are created.",
+        "operationId": "bulkCreateSchedules",
+        "tags": ["Schedules"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1000,
+                "items": {
+                  "$ref": "#/components/schemas/CreateScheduleRequest"
+                }
+              },
+              "examples": {
+                "twoSchedules": {
+                  "summary": "Create two schedules",
+                  "value": [
+                    {
+                      "name": "Morning Sync",
+                      "cronExpression": "0 6 * * *",
+                      "timezone": "UTC",
+                      "endpoint": "https://api.example.com/sync",
+                      "httpMethod": "POST"
+                    },
+                    {
+                      "name": "Nightly Cleanup",
+                      "cronExpression": "0 2 * * *",
+                      "timezone": "UTC",
+                      "endpoint": "https://api.example.com/cleanup",
+                      "httpMethod": "POST"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Schedules created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": ["count", "schedules"],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "description": "Number of schedules created",
+                          "example": 2
+                        },
+                        "schedules": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": ["id", "name"],
+                            "properties": {
+                              "id": { "type": "string", "example": "schedule_123" },
+                              "name": { "type": "string", "example": "Morning Sync" }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "403": { "$ref": "#/components/responses/PlanLimitError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
     "/schedules/{id}": {
       "get": {
         "summary": "Get Schedule",
@@ -440,7 +526,7 @@
     "/schedules/{id}/trigger": {
       "post": {
         "summary": "Trigger Schedule",
-        "description": "Manually trigger a schedule to run immediately, regardless of its cron schedule. Creates a new job that will execute the HTTP request.",
+        "description": "Manually trigger a schedule to run immediately, regardless of its cron schedule. Creates a new job and returns its id; fetch the job's details with GET /jobs/{id}.",
         "operationId": "triggerSchedule",
         "tags": ["Schedules"],
         "parameters": [
@@ -464,7 +550,9 @@
                   "type": "object",
                   "properties": {
                     "data": {
-                      "$ref": "#/components/schemas/Job"
+                      "type": "string",
+                      "description": "The id of the newly created job",
+                      "example": "job_456"
                     },
                     "success": {
                       "type": "boolean",
@@ -495,15 +583,15 @@
     "/jobs": {
       "get": {
         "summary": "List Jobs",
-        "description": "Retrieve jobs with optional filtering and pagination. Jobs represent individual executions of your scheduled HTTP requests.",
+        "description": "Retrieve the execution history for a single schedule, with optional status filtering and pagination. Jobs represent individual executions of a scheduled HTTP request. `scheduleId` is required.",
         "operationId": "getJobs",
         "tags": ["Jobs"],
         "parameters": [
           {
             "name": "scheduleId",
             "in": "query",
-            "required": false,
-            "description": "Filter jobs by specific schedule ID",
+            "required": true,
+            "description": "The schedule whose jobs to list. Required.",
             "schema": {
               "type": "string",
               "example": "schedule_123"
@@ -524,7 +612,7 @@
             "name": "page",
             "in": "query",
             "required": false,
-            "description": "Page number for pagination",
+            "description": "Page number for pagination (1-based)",
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -533,15 +621,15 @@
             }
           },
           {
-            "name": "limit",
+            "name": "pageSize",
             "in": "query",
             "required": false,
-            "description": "Number of jobs per page",
+            "description": "Number of jobs per page (1-100). `limit` is accepted as an alias for backward compatibility.",
             "schema": {
               "type": "integer",
               "minimum": 1,
               "maximum": 100,
-              "default": 10,
+              "default": 20,
               "example": 20
             }
           }
@@ -555,10 +643,7 @@
                   "type": "object",
                   "properties": {
                     "data": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Job"
-                      }
+                      "$ref": "#/components/schemas/JobsPage"
                     },
                     "success": {
                       "type": "boolean",
@@ -569,28 +654,34 @@
                 },
                 "examples": {
                   "successResponse": {
-                    "summary": "Successful response with jobs",
+                    "summary": "Successful paginated response",
                     "value": {
-                      "data": [
-                        {
-                          "id": "job_456",
-                          "scheduleId": "schedule_123",
-                          "status": "SUCCESS",
-                          "scheduledRunAtUtc": "2024-01-14T14:00:00.000Z",
-                          "attemptNumber": 1,
-                          "httpMethod": "GET",
-                          "endpoint": "https://api.example.com/health",
-                          "body": null,
-                          "headers": "{\"User-Agent\": \"Cronhost-Monitor\"}",
-                          "statusCode": 200,
-                          "response": "{\"status\": \"ok\", \"uptime\": 99.9}",
-                          "startedAtUtc": "2024-01-14T14:00:01.000Z",
-                          "completedAtUtc": "2024-01-14T14:00:02.500Z",
-                          "errorMessage": null,
-                          "createdAt": "2024-01-14T14:00:00.000Z",
-                          "updatedAt": "2024-01-14T14:00:02.500Z"
-                        }
-                      ],
+                      "data": {
+                        "jobs": [
+                          {
+                            "id": "job_456",
+                            "scheduleId": "schedule_123",
+                            "status": "SUCCESS",
+                            "scheduledRunAtUtc": "2024-01-14T14:00:00.000Z",
+                            "attemptNumber": 1,
+                            "httpMethod": "GET",
+                            "endpoint": "https://api.example.com/health",
+                            "body": null,
+                            "headers": "{\"User-Agent\": \"Cronhost-Monitor\"}",
+                            "statusCode": 200,
+                            "response": "{\"status\": \"ok\", \"uptime\": 99.9}",
+                            "startedAtUtc": "2024-01-14T14:00:01.000Z",
+                            "completedAtUtc": "2024-01-14T14:00:02.500Z",
+                            "errorMessage": null,
+                            "createdAt": "2024-01-14T14:00:00.000Z",
+                            "updatedAt": "2024-01-14T14:00:02.500Z"
+                          }
+                        ],
+                        "page": 1,
+                        "pageSize": 20,
+                        "totalPages": 1,
+                        "total": 1
+                      },
                       "success": true
                     }
                   }
@@ -710,6 +801,385 @@
           }
         }
       }
+    },
+    "/schedules/{id}/notifications": {
+      "get": {
+        "summary": "Get Schedule Notifications",
+        "description": "Read a schedule's notification preference: which outcomes trigger alerts and which verified channels receive them. Returns `notifyOn: \"none\"` with no channels when unset.",
+        "operationId": "getScheduleNotifications",
+        "tags": ["Schedule Notifications"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique schedule identifier",
+            "schema": { "type": "string", "example": "schedule_123" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved notification preference",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ScheduleNotificationPreference"
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      },
+      "put": {
+        "summary": "Set Schedule Notifications",
+        "description": "Set (replacing any prior) a schedule's notification preference. When `notifyOn` is not `none`, at least one verified channel id is required. `success` and `both` require at least one webhook channel (Slack, Discord, or Telegram). Some outcomes are gated by plan.",
+        "operationId": "setScheduleNotifications",
+        "tags": ["Schedule Notifications"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique schedule identifier",
+            "schema": { "type": "string", "example": "schedule_123" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetScheduleNotificationRequest"
+              },
+              "examples": {
+                "notifyOnFailure": {
+                  "summary": "Alert on failures",
+                  "value": {
+                    "notifyOn": "failure",
+                    "channelIds": ["channel_123"]
+                  }
+                },
+                "disable": {
+                  "summary": "Disable notifications",
+                  "value": { "notifyOn": "none", "channelIds": [] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Notification preference updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ScheduleNotificationPreference"
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "403": { "$ref": "#/components/responses/PlanLimitError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/notification-channels": {
+      "get": {
+        "summary": "List Notification Channels",
+        "description": "List the authenticated user's notification channels. Secrets (webhook URLs, bot tokens) are never returned.",
+        "operationId": "listNotificationChannels",
+        "tags": ["Notification Channels"],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved channels",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationChannel"
+                      }
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      },
+      "post": {
+        "summary": "Create Notification Channel",
+        "description": "Create a notification channel. The `config` shape depends on `type`. Newly created channels are unverified; call the verify endpoint before attaching them to a schedule. Channel types available depend on your plan.",
+        "operationId": "createNotificationChannel",
+        "tags": ["Notification Channels"],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNotificationChannelRequest"
+              },
+              "examples": {
+                "email": {
+                  "summary": "Email channel",
+                  "value": {
+                    "type": "email",
+                    "label": "On-call inbox",
+                    "config": { "to": "oncall@example.com" }
+                  }
+                },
+                "slack": {
+                  "summary": "Slack channel",
+                  "value": {
+                    "type": "slack",
+                    "label": "Ops alerts",
+                    "config": {
+                      "webhookUrl": "https://hooks.slack.com/services/T000/B000/XXXX"
+                    }
+                  }
+                },
+                "telegram": {
+                  "summary": "Telegram channel",
+                  "value": {
+                    "type": "telegram",
+                    "label": "Telegram bot",
+                    "config": { "botToken": "123456:ABC-DEF" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Channel created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/NotificationChannel"
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "403": { "$ref": "#/components/responses/PlanLimitError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/notification-channels/{id}": {
+      "get": {
+        "summary": "Get Notification Channel",
+        "description": "Fetch one channel owned by the caller.",
+        "operationId": "getNotificationChannel",
+        "tags": ["Notification Channels"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique channel identifier",
+            "schema": { "type": "string", "example": "channel_123" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/NotificationChannel"
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      },
+      "patch": {
+        "summary": "Update Notification Channel",
+        "description": "Update a channel's label and/or config. The `type` is immutable; a supplied `config` is validated against the stored channel's type. Changing the delivery destination resets the channel to unverified; a label-only change (or a config that resolves to the same destination) leaves verification intact.",
+        "operationId": "updateNotificationChannel",
+        "tags": ["Notification Channels"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique channel identifier",
+            "schema": { "type": "string", "example": "channel_123" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNotificationChannelRequest"
+              },
+              "examples": {
+                "relabel": {
+                  "summary": "Rename a channel",
+                  "value": { "label": "Renamed channel" }
+                },
+                "reconfigure": {
+                  "summary": "Change a webhook URL",
+                  "value": {
+                    "config": {
+                      "webhookUrl": "https://hooks.slack.com/services/T000/B111/YYYY"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Channel updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/NotificationChannel"
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      },
+      "delete": {
+        "summary": "Delete Notification Channel",
+        "description": "Delete an owned channel. It is automatically detached from any schedule preferences that reference it.",
+        "operationId": "deleteNotificationChannel",
+        "tags": ["Notification Channels"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique channel identifier",
+            "schema": { "type": "string", "example": "channel_123" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Channel deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string" } }
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
+    },
+    "/notification-channels/{id}/verify": {
+      "post": {
+        "summary": "Verify Notification Channel",
+        "description": "Send a test notification to the channel and mark it verified on success. Only verified channels can be attached to a schedule.",
+        "operationId": "verifyNotificationChannel",
+        "tags": ["Notification Channels"],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Unique channel identifier",
+            "schema": { "type": "string", "example": "channel_123" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Channel verified",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/NotificationChannel"
+                    },
+                    "success": { "type": "boolean", "example": true }
+                  },
+                  "required": ["data", "success"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/UnauthorizedError" },
+          "404": { "$ref": "#/components/responses/NotFoundError" },
+          "500": { "$ref": "#/components/responses/InternalServerError" }
+        }
+      }
     }
   },
   "components": {
@@ -815,17 +1285,23 @@
           },
           "maxRetries": {
             "type": "integer",
-            "minimum": 0,
+            "minimum": 1,
             "maximum": 10,
-            "description": "Maximum number of retry attempts",
+            "description": "Total attempts including the first, clamped to 1-10. Retries fire only for 5xx, 408, 429, timeouts, and network errors.",
             "example": 3
           },
           "timeoutSeconds": {
             "type": "integer",
             "minimum": 1,
             "maximum": 300,
-            "description": "Request timeout in seconds",
+            "description": "Request timeout in seconds, clamped to 1-300",
             "example": 30
+          },
+          "expectedStatusCodes": {
+            "type": "string",
+            "nullable": true,
+            "description": "Comma-separated 3-digit status codes and ranges counted as success (e.g. \"200-299,410\"). When null, the default success rule applies (status < 400).",
+            "example": "200-299,410"
           }
         }
       },
@@ -998,19 +1474,20 @@
           },
           "maxRetries": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 10,
-            "description": "Maximum number of retry attempts",
+            "description": "Total attempts including the first. Accepted values are clamped to 1-10 (0 becomes 1); out-of-range values are never rejected. Retries fire only for 5xx, 408, 429, timeouts, and network errors.",
             "example": 3,
             "default": 3
           },
           "timeoutSeconds": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 300,
-            "description": "Request timeout in seconds",
+            "description": "Request timeout in seconds. Accepted values are clamped to 1-300; out-of-range values are never rejected.",
             "example": 30,
             "default": 30
+          },
+          "expectedStatusCodes": {
+            "type": "string",
+            "description": "Optional. Comma-separated 3-digit status codes and ranges counted as success (e.g. \"200-299,410\"). Omit or leave blank to use the default rule (status < 400).",
+            "example": "200-299,410"
           }
         }
       },
@@ -1064,17 +1541,18 @@
           },
           "maxRetries": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 10,
-            "description": "Maximum number of retry attempts",
+            "description": "Total attempts including the first. Accepted values are clamped to 1-10 (0 becomes 1).",
             "example": 5
           },
           "timeoutSeconds": {
             "type": "integer",
-            "minimum": 1,
-            "maximum": 300,
-            "description": "Request timeout in seconds",
+            "description": "Request timeout in seconds. Accepted values are clamped to 1-300.",
             "example": 60
+          },
+          "expectedStatusCodes": {
+            "type": "string",
+            "description": "Comma-separated 3-digit codes/ranges counted as success (e.g. \"200-299,410\"). Pass an empty string to clear back to the default rule (status < 400).",
+            "example": "200-299,410"
           }
         }
       },
@@ -1100,6 +1578,203 @@
             }
           }
         }
+      },
+      "JobsPage": {
+        "type": "object",
+        "required": ["jobs", "page", "pageSize", "totalPages", "total"],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Job" }
+          },
+          "page": {
+            "type": "integer",
+            "description": "Current page number (1-based)",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "description": "Number of jobs per page",
+            "example": 20
+          },
+          "totalPages": {
+            "type": "integer",
+            "description": "Total number of pages",
+            "example": 5
+          },
+          "total": {
+            "type": "integer",
+            "description": "Total number of jobs matching the query",
+            "example": 92
+          }
+        }
+      },
+      "NotificationChannel": {
+        "type": "object",
+        "required": ["id", "type", "verified", "label", "createdAt", "updatedAt"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique channel identifier",
+            "example": "channel_123"
+          },
+          "type": {
+            "type": "string",
+            "enum": ["email", "slack", "discord", "telegram"],
+            "description": "Channel delivery type",
+            "example": "slack"
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Whether the channel has passed verification. Only verified channels can be attached to a schedule.",
+            "example": true
+          },
+          "label": {
+            "type": "string",
+            "description": "Display label (1-100 chars)",
+            "example": "Ops alerts"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-01T12:00:00.000Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2024-01-02T12:00:00.000Z"
+          }
+        }
+      },
+      "CreateNotificationChannelRequest": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["type", "label", "config"],
+            "properties": {
+              "type": { "type": "string", "enum": ["email"] },
+              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "config": {
+                "type": "object",
+                "required": ["to"],
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "format": "email",
+                    "description": "Recipient email address"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "label", "config"],
+            "properties": {
+              "type": { "type": "string", "enum": ["slack", "discord"] },
+              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "config": {
+                "type": "object",
+                "required": ["webhookUrl"],
+                "properties": {
+                  "webhookUrl": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Incoming webhook URL (must be https)"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["type", "label", "config"],
+            "properties": {
+              "type": { "type": "string", "enum": ["telegram"] },
+              "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "config": {
+                "type": "object",
+                "required": ["botToken"],
+                "properties": {
+                  "botToken": {
+                    "type": "string",
+                    "description": "Telegram bot token. The chat id is discovered during verification."
+                  },
+                  "chatId": {
+                    "type": "string",
+                    "description": "Optional chat id; auto-discovered on verify if omitted."
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "UpdateNotificationChannelRequest": {
+        "type": "object",
+        "description": "The channel type is immutable. Provide a new label and/or a config object matching the stored channel's type.",
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "config": {
+            "type": "object",
+            "description": "Type-specific config (e.g. { \"webhookUrl\": \"...\" } for slack/discord, { \"to\": \"...\" } for email, { \"botToken\": \"...\" } for telegram).",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ScheduleNotificationPreference": {
+        "type": "object",
+        "required": ["scheduleId", "notifyOn", "channels"],
+        "properties": {
+          "scheduleId": { "type": "string", "example": "schedule_123" },
+          "notifyOn": {
+            "type": "string",
+            "enum": ["none", "success", "failure", "both"],
+            "description": "Which outcomes trigger a notification",
+            "example": "failure"
+          },
+          "channels": {
+            "type": "array",
+            "description": "Verified channels attached to this schedule",
+            "items": {
+              "type": "object",
+              "required": ["channelId", "type", "label", "verified"],
+              "properties": {
+                "channelId": { "type": "string", "example": "channel_123" },
+                "type": {
+                  "type": "string",
+                  "enum": ["email", "slack", "discord", "telegram"]
+                },
+                "label": { "type": "string", "example": "Ops alerts" },
+                "verified": { "type": "boolean", "example": true }
+              }
+            }
+          },
+          "warning": {
+            "type": "string",
+            "nullable": true,
+            "description": "Non-blocking advisory (e.g. high-frequency success notifications).",
+            "example": null
+          }
+        }
+      },
+      "SetScheduleNotificationRequest": {
+        "type": "object",
+        "required": ["notifyOn"],
+        "properties": {
+          "notifyOn": {
+            "type": "string",
+            "enum": ["none", "success", "failure", "both"],
+            "description": "Which outcomes trigger a notification. Some values are gated by plan.",
+            "example": "failure"
+          },
+          "channelIds": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Verified channel ids to attach. Required (non-empty) when notifyOn is not \"none\". success/both require at least one webhook channel (Slack, Discord, or Telegram).",
+            "example": ["channel_123"]
+          }
+        }
       }
     },
     "responses": {
@@ -1115,8 +1790,8 @@
                 "summary": "Missing API key",
                 "value": {
                   "error": {
-                    "message": "API key is required",
-                    "code": "MISSING_API_KEY"
+                    "message": "Missing x-api-key header",
+                    "code": "UNAUTHORIZED"
                   }
                 }
               },
@@ -1125,7 +1800,7 @@
                 "value": {
                   "error": {
                     "message": "Invalid API key",
-                    "code": "INVALID_API_KEY"
+                    "code": "UNAUTHORIZED"
                   }
                 }
               }
@@ -1200,6 +1875,22 @@
             }
           }
         }
+      },
+      "PlanLimitError": {
+        "description": "The request exceeds a plan limit or uses a feature not available on the current plan",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ApiError"
+            },
+            "example": {
+              "error": {
+                "message": "Your plan does not allow this notification option.",
+                "code": "PLAN_LIMIT_EXCEEDED"
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -1219,6 +1910,14 @@
     {
       "name": "Jobs",
       "description": "Monitor and retrieve job execution details"
+    },
+    {
+      "name": "Notification Channels",
+      "description": "Manage the destinations that receive schedule alerts"
+    },
+    {
+      "name": "Schedule Notifications",
+      "description": "Configure which outcomes notify you per schedule"
     }
   ]
 }
