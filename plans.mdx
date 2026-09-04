@@ -5,39 +5,41 @@ description: "Schedule counts, monthly executions, minimum interval, log retenti
 
 # Plans & Limits
 
-Cronhost has three plans: **Free**, **Starter**, and **Pro**. Each plan sets the
-limits below. Manage your plan from the [dashboard](https://cronho.st/upgrade).
+Cronhost has four plans: **Free**, **Hobby**, **Starter**, and **Pro**. Hobby is
+$5/month or $49/year, Starter is $9/month or $89/year, and Pro is $19/month or
+$189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
 
 ## Core limits
 
-| Limit | Free | Starter | Pro |
-| --- | --- | --- | --- |
-| Schedules | 3 | 20 | Unlimited |
-| Executions per month | 5,000 | 100,000 | 500,000 |
-| Minimum interval | 5 minutes | 1 minute | 1 minute |
-| Log retention | 7 days | 30 days | 90 days |
+| Limit                | Free     | Hobby    | Starter  | Pro       |
+| -------------------- | -------- | -------- | -------- | --------- |
+| Schedules            | 3        | 5        | 20       | Unlimited |
+| Executions per month | 5,000    | 50,000   | 100,000  | 500,000   |
+| Minimum interval     | 1 minute | 1 minute | 1 minute | 1 minute  |
+| Log retention        | 7 days   | 14 days  | 30 days  | 90 days   |
 
-- **Schedules** is the maximum number of schedules you can have at once.
+- **Schedules** is the maximum number of active schedules you can have at once.
 - **Executions per month** counts scheduled runs and manual triggers per UTC
   calendar month. Retries are free and do not count. See the
   [Execution Model](/execution-model) for details.
 - **Minimum interval** is the shortest gap allowed between two runs of a
-  schedule. On Free, a cron expression that would run more often than every 5
-  minutes is rejected.
+  schedule. All plans accept one-minute cron syntax.
 - **Log retention** is how long job execution history is kept before cleanup.
 
 <Note>
-  Exceeding a limit returns a `PLAN_LIMIT_EXCEEDED` error with HTTP 403. Reducing
-  usage or upgrading your plan clears it.
+  Free one-minute schedules are intended for bursts and testing. A schedule that
+  runs every minute uses 5,000 executions in about 3.5 days. At the monthly
+  limit, execution pauses until the next UTC month without changing the
+  schedule's enabled setting.
 </Note>
 
 ## Notification limits
 
-| Limit | Free | Starter | Pro |
-| --- | --- | --- | --- |
-| Channel types | Email | Email, Slack, Discord, Telegram | Email, Slack, Discord, Telegram |
-| Channels per schedule | 1 | 1 | 10 |
-| Alert on | Failure | Failure | Failure, Success, Both |
+| Limit                 | Free    | Hobby                           | Starter                         | Pro                             |
+| --------------------- | ------- | ------------------------------- | ------------------------------- | ------------------------------- |
+| Channel types         | Email   | Email, Slack, Discord, Telegram | Email, Slack, Discord, Telegram | Email, Slack, Discord, Telegram |
+| Channels per schedule | 1       | 1                               | 1                               | 10                              |
+| Alert on              | Failure | Failure                         | Failure                         | Failure, Success, Both          |
 
 - **Channel types** are the notification destinations a plan can create and
   attach. Free is limited to email.
