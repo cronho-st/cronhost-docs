@@ -15,7 +15,7 @@ $189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
 | -------------------- | -------- | -------- | -------- | --------- |
 | Schedules            | 3        | 5        | 20       | Unlimited |
 | Executions per month | 5,000    | 50,000   | 100,000  | 500,000   |
-| Minimum interval     | 1 minute | 1 minute | 1 minute | 1 minute  |
+| Minimum interval     | 5 minutes | 1 minute | 1 minute | 1 minute |
 | Log retention        | 7 days   | 14 days  | 30 days  | 90 days   |
 
 - **Schedules** is the maximum number of active schedules you can have at once.
@@ -23,12 +23,13 @@ $189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
   calendar month. Retries are free and do not count. See the
   [Execution Model](/execution-model) for details.
 - **Minimum interval** is the shortest gap allowed between two runs of a
-  schedule. All plans accept one-minute cron syntax.
+  schedule. One-minute cron syntax requires a paid plan; on Free the shortest
+  interval is five minutes.
 - **Log retention** is how long job execution history is kept before cleanup.
 
 <Note>
-  Free one-minute schedules are intended for bursts and testing. A schedule that
-  runs every minute uses 5,000 executions in about 3.5 days. At the monthly
+  A schedule that runs every minute uses 50,000 executions in about 35 days, so
+  a one-minute schedule fits comfortably within Hobby and above. At the monthly
   limit, execution pauses until the next UTC month without changing the
   schedule's enabled setting.
 </Note>
