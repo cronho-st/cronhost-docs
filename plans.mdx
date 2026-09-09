@@ -15,7 +15,7 @@ $189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
 | -------------------- | -------- | -------- | -------- | --------- |
 | Schedules            | 3        | 5        | 20       | Unlimited |
 | Executions per month | 5,000    | 50,000   | 100,000  | 500,000   |
-| Minimum interval     | 5 minutes | 1 minute | 1 minute | 1 minute |
+| Minimum interval     | 30 minutes | 1 minute | 1 minute | 1 minute |
 | Log retention        | 7 days   | 14 days  | 30 days  | 90 days   |
 
 - **Schedules** is the maximum number of active schedules you can have at once.
@@ -23,8 +23,11 @@ $189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
   calendar month. Retries are free and do not count. See the
   [Execution Model](/execution-model) for details.
 - **Minimum interval** is the shortest gap allowed between two runs of a
-  schedule. One-minute cron syntax requires a paid plan; on Free the shortest
-  interval is five minutes.
+  schedule. On Free the shortest interval is thirty minutes; anything faster,
+  down to one minute, requires a paid plan. The interval is checked when a
+  schedule is created, when its cron expression changes, and when a disabled
+  schedule is re-enabled — never while it is running, so an existing schedule
+  keeps its cadence.
 - **Log retention** is how long job execution history is kept before cleanup.
 
 <Note>
