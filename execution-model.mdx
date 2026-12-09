@@ -39,6 +39,41 @@ Conflict` on duplicate work, where you consider both healthy. Set
   `POST`) is followed as a `GET` without the body.
 </Note>
 
+## Response checks
+
+A `200` doesn't always mean the job worked. An API can answer `200` with
+`{"status":"error"}`, a rate-limit message, or an empty result. Response checks
+let a schedule also look at the response body and timing. If any check fails,
+the run fails, so failure alerts, recovery alerts, and run history work as usual.
+
+| Rule | Fields | Passes when |
+| --- | --- | --- |
+| `body_contains` | `value` | The body includes `value` (case-sensitive) |
+| `body_not_contains` | `value` | The body does not include `value` |
+| `json_equals` | `path`, `value` | The body is JSON and the field at `path` equals `value` |
+| `json_exists` | `path` | The body is JSON and the field at `path` is present and not `null` |
+| `max_response_ms` | `value` | The request finished within `value` milliseconds (100 to 300000) |
+
+- **Paths** use dots and array indexes, like `data.items[0].status`.
+- **`json_equals`** compares as text, so `"true"`, `"42"`, and `"ok"` all work.
+- **Order:** the status code is checked first, then the rules in order. The run
+  history shows the first rule that failed, for example
+  `Check failed: "status" should equal "ok" but was "error"`.
+- **No retries:** a failed check is not retried, because the same request would
+  get the same answer.
+- **Size:** checks read the first 64 KB of the body. JSON checks fail with a clear
+  message when the response is larger than that.
+
+Free schedules can have 1 response check; paid plans can have 5. In the dashboard,
+send a test request and click any value in the JSON response to add a rule.
+
+```json
+"responseChecks": [
+  { "type": "json_equals", "path": "status", "value": "ok" },
+  { "type": "body_not_contains", "value": "rate limit" }
+]
+```
+
 ## Retries
 
 When a job fails, Cronhost retries only when the failure looks **transient**:
