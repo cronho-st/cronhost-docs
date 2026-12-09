@@ -30,7 +30,7 @@ cronhost allows you to:
 
 ## Quick Example
 
-Create a schedule that checks your API health every 5 minutes:
+Create a schedule that checks your API health every 30 minutes:
 
 ```bash
 curl -X POST "https://cronho.st/api/v1/schedules" \
@@ -38,7 +38,7 @@ curl -X POST "https://cronho.st/api/v1/schedules" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "API Health Monitor",
-    "cronExpression": "*/5 * * * *",
+    "cronExpression": "*/30 * * * *",
     "timezone": "UTC",
     "endpoint": "https://your-api.com/health",
     "httpMethod": "GET"
@@ -123,6 +123,6 @@ Send periodic notifications, reminders, or status updates by calling your notifi
 - **Global Scale**: Supports scheduling across all timezones worldwide
 - **Developer Friendly**: Clean APIs, comprehensive docs, and TypeScript SDK
 - **Transparent Monitoring**: Detailed execution logs and error reporting
-- **Flexible Pricing**: Pay only for what you use, starting free
+- **Simple Pricing**: A free plan, then flat monthly tiers from $5. See [Plans & Limits](/plans)
 
 Ready to automate your HTTP requests? [Get started with our quickstart guide](/quickstart) or explore the [API documentation](/api-reference/introduction).

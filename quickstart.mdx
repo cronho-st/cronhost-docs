@@ -175,7 +175,7 @@ Monitor your API endpoints and get notified of downtime:
 ```typescript
 const healthCheck = await cronhost.createSchedule({
   name: "API Health Monitor",
-  cronExpression: "*/5 * * * *", // Every 5 minutes
+  cronExpression: "*/30 * * * *", // Every 30 minutes
   timezone: "UTC",
   endpoint: "https://your-api.com/health",
   httpMethod: "GET",

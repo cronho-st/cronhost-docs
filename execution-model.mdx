@@ -31,8 +31,12 @@ Conflict` on duplicate work, where you consider both healthy. Set
 `expectedStatusCodes` to `200-299,409`.
 
 <Note>
-  `fetch` follows redirects, so a final 3xx response is uncommon in practice.
-  Most schedules only need to think about 2xx versus 4xx/5xx.
+  Cronhost follows up to 5 redirects and judges the final response. Each
+  redirect target is checked against the same URL rules as your endpoint
+  (public hosts only), and the run fails if a redirect loops, goes from HTTPS
+  to HTTP, or exceeds the limit. Your custom headers are dropped when a
+  redirect moves to a different origin, and a `303` (or a `301`/`302` after a
+  `POST`) is followed as a `GET` without the body.
 </Note>
 
 ## Retries
