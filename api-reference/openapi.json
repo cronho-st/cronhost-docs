@@ -1445,6 +1445,14 @@
             "format": "date-time",
             "nullable": true,
             "description": "When the current run of failures started, or null."
+          },
+          "responseChecks": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Response checks. A run fails if any check fails, even with a passing status code. Free allows 1 per schedule, paid plans 5.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseCheck"
+            }
           }
         }
       },
@@ -1631,6 +1639,14 @@
             "type": "string",
             "description": "Optional. Comma-separated 3-digit status codes and ranges counted as success (e.g. \"200-299,410\"). Omit or leave blank to use the default rule (status < 400).",
             "example": "200-299,410"
+          },
+          "responseChecks": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Response checks. A run fails if any check fails, even with a passing status code. Free allows 1 per schedule, paid plans 5.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseCheck"
+            }
           }
         }
       },
@@ -1696,6 +1712,14 @@
             "type": "string",
             "description": "Comma-separated 3-digit codes/ranges counted as success (e.g. \"200-299,410\"). Pass an empty string to clear back to the default rule (status < 400).",
             "example": "200-299,410"
+          },
+          "responseChecks": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Response checks. A run fails if any check fails, even with a passing status code. Free allows 1 per schedule, paid plans 5.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseCheck"
+            }
           }
         }
       },
@@ -1716,6 +1740,42 @@
             "maxLength": 100,
             "description": "Display name. Defaults to \"Keep <host> awake\".",
             "example": "Keep my API awake"
+          }
+        }
+      },
+      "ResponseCheck": {
+        "type": "object",
+        "description": "A rule about the response. See the Execution Model for each type.",
+        "required": [
+          "type"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "body_contains",
+              "body_not_contains",
+              "json_equals",
+              "json_exists",
+              "max_response_ms"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Field path for json_equals and json_exists, e.g. data.items[0].status",
+            "example": "status"
+          },
+          "value": {
+            "description": "Text for body and JSON rules (up to 200 characters), or milliseconds for max_response_ms (100-300000).",
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "example": "ok"
           }
         }
       },
