@@ -1418,6 +1418,33 @@
             ],
             "description": "`keepalive` for keep-alive pings created with POST /keep-alives, otherwise `job`. Keep-alives run outside the execution quota, and only their name, description, and endpoint can be updated.",
             "example": "job"
+          },
+          "pausedReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "AUTO_FAILING",
+              null
+            ],
+            "description": "`AUTO_FAILING` when a Free schedule was paused automatically after failing every run for 3 days. Null otherwise.",
+            "example": null
+          },
+          "pausedAtUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the schedule was paused automatically."
+          },
+          "consecutiveFailures": {
+            "type": "integer",
+            "description": "Final run failures in a row. Resets on a successful run or when the schedule is turned back on.",
+            "example": 0
+          },
+          "failingSinceUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the current run of failures started, or null."
           }
         }
       },

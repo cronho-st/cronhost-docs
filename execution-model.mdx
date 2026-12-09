@@ -76,6 +76,24 @@ scheduled run time.
 consume your quota, so a flaky endpoint that needs several attempts still costs
 a single execution.
 
+## Automatic pausing (Free plan)
+
+On the Free plan, a schedule that fails every run for **3 days in a row, and at
+least 10 times**, is paused automatically. A run counts as failed after its
+retries are used up. Any successful run resets the count.
+
+When a schedule is paused this way:
+
+- You get an email at your account address with the schedule name, when it
+  started failing, and the last response it got.
+- The dashboard shows "Paused automatically after 3 days of failures" on the
+  schedule, and the list shows it as auto-paused.
+- Nothing is deleted. Fix the endpoint, then turn the schedule back on. Turning
+  it on starts the count over.
+
+The API returns `pausedReason: "AUTO_FAILING"` for these schedules. Paid plans
+are never paused automatically.
+
 ## Notifications
 
 Each schedule has a notification preference (`notifyOn`) that decides which
