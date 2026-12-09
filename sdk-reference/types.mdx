@@ -45,6 +45,7 @@ interface Schedule {
   maxRetries: number; // Total attempts including the first (1-10)
   timeoutSeconds: number; // Request timeout in seconds (1-300)
   expectedStatusCodes?: string | null; // Codes counted as success; null = default (< 400)
+  kind: "job" | "keepalive"; // "keepalive" for keep-alive pings, see /keep-alive
 }
 ```
 
@@ -112,6 +113,20 @@ interface UpdateScheduleData {
   maxRetries?: number; // Total attempts including the first, clamped to 1-10
   timeoutSeconds?: number; // Timeout in seconds, clamped to 1-300
   expectedStatusCodes?: string; // Codes counted as success; "" clears to default
+}
+```
+
+A keep-alive accepts only `name`, `description`, and `endpoint`. Any other field
+returns a validation error.
+
+### CreateKeepAliveData
+
+Data for creating a keep-alive with `createKeepAlive()`.
+
+```typescript
+interface CreateKeepAliveData {
+  endpoint: string; // Public URL pinged with GET every 10 minutes
+  name?: string; // Defaults to "Keep <host> awake"
 }
 ```
 

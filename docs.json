@@ -19,7 +19,7 @@
           },
           {
             "group": "Reference",
-            "pages": ["execution-model", "plans", "timezones"]
+            "pages": ["execution-model", "keep-alive", "plans", "timezones"]
           }
         ]
       },
@@ -66,6 +66,13 @@
               "api-reference/schedule/delete-schedule",
               "api-reference/schedule/toggle-schedule",
               "api-reference/schedule/trigger-schedule"
+            ]
+          },
+          {
+            "group": "Keep-alive Endpoints",
+            "pages": [
+              "api-reference/keep-alive/list-keep-alives",
+              "api-reference/keep-alive/create-keep-alive"
             ]
           },
           {

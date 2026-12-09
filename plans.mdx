@@ -17,6 +17,7 @@ $189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
 | Executions per month | 5,000    | 50,000   | 100,000  | 500,000   |
 | Minimum interval     | 30 minutes | 1 minute | 1 minute | 1 minute |
 | Log retention        | 7 days   | 14 days  | 30 days  | 90 days   |
+| Keep-alive URLs      | 3        | 10       | 25       | 50        |
 
 - **Schedules** is the maximum number of active schedules you can have at once.
 - **Executions per month** counts scheduled runs and manual triggers per UTC
@@ -29,6 +30,9 @@ $189/year. Manage your plan from the [dashboard](https://cronho.st/upgrade).
   schedule is re-enabled — never while it is running, so an existing schedule
   keeps its cadence.
 - **Log retention** is how long job execution history is kept before cleanup.
+- **Keep-alive URLs** is how many active [keep-alives](/keep-alive) you can
+  have. Keep-alive pings run every 10 minutes on every plan and don't count
+  toward schedules, executions, or the minimum interval.
 
 <Note>
   A schedule that runs every minute uses 50,000 executions in about 35 days, so

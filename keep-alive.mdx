@@ -1,0 +1,84 @@
+---
+title: "Keep-alive"
+description: "Ping an app every 10 minutes so hosts that sleep when idle keep it awake"
+---
+
+# Keep-alive
+
+Some hosts put an app to sleep after a period with no traffic. Render's free
+web services, for example, spin down after 15 minutes without a request, and
+the next visitor waits for a cold start. A keep-alive sends a `GET` request to
+your app every 10 minutes so it keeps getting traffic.
+
+## How it works
+
+| Setting       | Value                                    |
+| ------------- | ---------------------------------------- |
+| Method        | `GET`, no body or custom headers         |
+| Interval      | Every 10 minutes (`*/10 * * * *`, UTC)   |
+| Timeout       | 60 seconds, so slow cold starts still succeed |
+| Retries       | None. The next ping is 10 minutes later. |
+| Success       | Any status below 400                     |
+
+Keep-alive pings **don't count** toward your monthly executions, your schedule
+limit, or your plan's minimum interval. Each plan has its own keep-alive limit:
+
+| Plan    | Keep-alive URLs |
+| ------- | --------------- |
+| Free    | 3               |
+| Hobby   | 10              |
+| Starter | 25              |
+| Pro     | 50              |
+
+Point the keep-alive at a cheap route, such as `/health`, so each ping doesn't
+do real work in your app.
+
+## Create a keep-alive
+
+<Tabs>
+  <Tab title="Dashboard">
+    Open **Schedules**, click **Keep app awake**, paste your app's URL, and
+    click **Start keeping it awake**.
+  </Tab>
+  <Tab title="API">
+    ```bash
+    curl -X POST "https://cronho.st/api/v1/keep-alives" \
+      -H "x-api-key: your-api-key" \
+      -H "Content-Type: application/json" \
+      -d '{ "endpoint": "https://my-app.onrender.com/health" }'
+    ```
+
+    See [Create Keep-alive](/api-reference/keep-alive/create-keep-alive).
+  </Tab>
+  <Tab title="SDK">
+    ```typescript
+    const keepAlive = await cronhost.createKeepAlive({
+      endpoint: "https://my-app.onrender.com/health",
+    });
+    ```
+
+    See [Create Keep-alive](/sdk-reference/schedules#create-keep-alive).
+  </Tab>
+</Tabs>
+
+## Manage a keep-alive
+
+A keep-alive is a schedule with `kind` set to `keepalive`. It appears in your
+schedule list, and you pause, rename, change the URL of, trigger, or delete it
+the same way as any schedule. Only the name, description, and URL can change.
+For a different method, interval, headers, or retries, create a
+[scheduled job](/quickstart) instead.
+
+Run history works the same way: each ping is recorded with its status code and
+duration, so a failing ping shows when your app is down.
+
+## Your host's terms
+
+Only ping apps you own or are allowed to ping. Your hosting provider's terms
+still apply to your app, and a provider can change how and when it puts apps to
+sleep. Free tiers often have other limits too. For example, Render gives each
+workspace 750 free instance hours a month, which one always-awake service
+mostly uses up.
+
+If your app needs to stay up for real users, your host's paid tier is the
+supported way to avoid cold starts.

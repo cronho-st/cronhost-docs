@@ -580,6 +580,113 @@
         }
       }
     },
+    "/keep-alives": {
+      "get": {
+        "summary": "List Keep-alives",
+        "description": "List your keep-alives: schedules with `kind` set to `keepalive`.",
+        "operationId": "listKeepAlives",
+        "tags": [
+          "Keep-alives"
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved keep-alives",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Schedule"
+                      }
+                    },
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Keep-alive",
+        "description": "Create a keep-alive: a GET to `endpoint` every 10 minutes (UTC) with a 60-second timeout and no retries. Pings don't count toward the execution quota, the schedule limit, or the minimum interval. Each plan has its own keep-alive limit (Free 3, Hobby 10, Starter 25, Pro 50). Manage it afterwards with the /schedules/{id} endpoints.",
+        "operationId": "createKeepAlive",
+        "tags": [
+          "Keep-alives"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeepAliveRequest"
+              },
+              "examples": {
+                "render": {
+                  "summary": "Keep a Render app awake",
+                  "value": {
+                    "endpoint": "https://my-app.onrender.com/health"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Keep-alive created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Schedule"
+                    },
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "403": {
+            "$ref": "#/components/responses/PlanLimitError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/jobs": {
       "get": {
         "summary": "List Jobs",
@@ -1302,6 +1409,15 @@
             "nullable": true,
             "description": "Comma-separated 3-digit status codes and ranges counted as success (e.g. \"200-299,410\"). When null, the default success rule applies (status < 400).",
             "example": "200-299,410"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "job",
+              "keepalive"
+            ],
+            "description": "`keepalive` for keep-alive pings created with POST /keep-alives, otherwise `job`. Keep-alives run outside the execution quota, and only their name, description, and endpoint can be updated.",
+            "example": "job"
           }
         }
       },
@@ -1553,6 +1669,26 @@
             "type": "string",
             "description": "Comma-separated 3-digit codes/ranges counted as success (e.g. \"200-299,410\"). Pass an empty string to clear back to the default rule (status < 400).",
             "example": "200-299,410"
+          }
+        }
+      },
+      "CreateKeepAliveRequest": {
+        "type": "object",
+        "required": [
+          "endpoint"
+        ],
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public HTTP or HTTPS URL to ping with GET every 10 minutes. Use a cheap route such as /health.",
+            "example": "https://my-app.onrender.com/health"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Display name. Defaults to \"Keep <host> awake\".",
+            "example": "Keep my API awake"
           }
         }
       },
@@ -1906,6 +2042,10 @@
     {
       "name": "Schedules",
       "description": "Create, manage, and control scheduled HTTP requests"
+    },
+    {
+      "name": "Keep-alives",
+      "description": "Ping an app every 10 minutes so hosts that sleep when idle keep it awake"
     },
     {
       "name": "Jobs",

@@ -186,6 +186,39 @@ const job = await cronhost.getJob(jobId); // fetch details if needed
 **Returns:** `Promise<string>` - the id of the newly created job. Fetch its
 details with `getJob(id)`.
 
+## Create Keep-alive
+
+Ping a URL with `GET` every 10 minutes so an app on a host that sleeps when
+idle stays awake. Pings don't count toward your execution quota or schedule
+limit. See [Keep-alive](/keep-alive) for limits and details.
+
+```typescript
+const keepAlive = await cronhost.createKeepAlive({
+  endpoint: "https://my-app.onrender.com/health",
+  name: "Keep my API awake", // optional
+});
+```
+
+**Parameters:**
+
+- `endpoint` (string, required): Public HTTP or HTTPS URL to ping
+- `name` (string, optional): Display name. Defaults to "Keep &lt;host&gt; awake"
+
+**Returns:** `Promise<Schedule>` with `kind: "keepalive"`
+
+A keep-alive is a schedule. Pause, rename, change the URL, trigger, or delete it
+with the schedule methods above. Only `name`, `description`, and `endpoint` can
+be updated.
+
+## List Keep-alives
+
+```typescript
+const keepAlives = await cronhost.getKeepAlives();
+```
+
+**Returns:** `Promise<Schedule[]>` - only schedules with `kind: "keepalive"`.
+`getSchedules()` returns keep-alives too.
+
 ## Example: Complete Schedule Workflow
 
 ```typescript
