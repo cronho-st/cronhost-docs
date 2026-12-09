@@ -15,7 +15,7 @@
         "groups": [
           {
             "group": "Get Started",
-            "pages": ["index", "quickstart"]
+            "pages": ["index", "quickstart", "mcp"]
           },
           {
             "group": "Reference",
@@ -65,8 +65,13 @@
               "api-reference/schedule/update-schedule",
               "api-reference/schedule/delete-schedule",
               "api-reference/schedule/toggle-schedule",
-              "api-reference/schedule/trigger-schedule"
+              "api-reference/schedule/trigger-schedule",
+              "api-reference/schedule/test-request"
             ]
+          },
+          {
+            "group": "Usage Endpoints",
+            "pages": ["api-reference/usage/get-usage"]
           },
           {
             "group": "Keep-alive Endpoints",

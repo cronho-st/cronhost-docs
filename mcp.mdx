@@ -1,0 +1,188 @@
+---
+title: "MCP server"
+description: "Create, test, and debug Cronhost schedules from Claude Code, Cursor, VS Code, or Codex"
+---
+
+# MCP server
+
+Cronhost has an [MCP](https://modelcontextprotocol.io) server, so the AI agent
+in your editor or terminal can manage your schedules for you. You ask in chat,
+and the agent calls Cronhost tools with your API key. Everything goes through
+the same API as the dashboard, so your plan's limits apply as usual. The MCP
+server is included on every plan.
+
+| | |
+| --- | --- |
+| Server URL | `https://mcp.cronho.st/mcp` |
+| Transport | Streamable HTTP |
+| Auth | `Authorization: Bearer <your API key>` (`x-api-key: <your API key>` also works) |
+
+## 1. Create an API key
+
+Create a key in [Settings, API keys](https://cronho.st/settings/api-keys). Use a
+separate key for your agent, so you can revoke it on its own later.
+
+<Warning>
+  Your client config holds the key in plain text. Keep that file out of any
+  repository you share or commit.
+</Warning>
+
+## 2. Add the server to your client
+
+Replace `<your API key>` with your key.
+
+<Tabs>
+  <Tab title="Claude Code">
+    Run this in your terminal:
+
+    ```bash
+    claude mcp add --transport http cronhost https://mcp.cronho.st/mcp --header "Authorization: Bearer <your API key>"
+    ```
+  </Tab>
+  <Tab title="Cursor">
+    Add this to `~/.cursor/mcp.json`:
+
+    ```json
+    {
+      "mcpServers": {
+        "cronhost": {
+          "url": "https://mcp.cronho.st/mcp",
+          "headers": {
+            "Authorization": "Bearer <your API key>"
+          }
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="VS Code">
+    Add this to `.vscode/mcp.json`:
+
+    ```json
+    {
+      "servers": {
+        "cronhost": {
+          "type": "http",
+          "url": "https://mcp.cronho.st/mcp",
+          "headers": {
+            "Authorization": "Bearer <your API key>"
+          }
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Codex">
+    Add this to `~/.codex/config.toml`:
+
+    ```toml
+    [mcp_servers.cronhost]
+    url = "https://mcp.cronho.st/mcp"
+    http_headers = { "Authorization" = "Bearer <your API key>" }
+    ```
+  </Tab>
+</Tabs>
+
+Restart the client after changing its config. Other MCP clients work too, as long
+as they can connect to a remote server over Streamable HTTP and send a header.
+
+## 3. Ask for something
+
+Some prompts to start with:
+
+- "Every hour, call https://api.example.com/sync and fail the run if status isn't ok"
+- "Create a schedule that POSTs to https://api.example.com/reports at 9am on weekdays, Berlin time"
+- "Test https://api.example.com/health and suggest a response check before we schedule it"
+- "Why did my nightly backup schedule fail?"
+- "Keep https://my-app.onrender.com/health awake"
+- "How many executions do I have left this month?"
+
+The server tells your agent to show you the cron in plain English with its next
+run times, and to test the URL, before it creates a schedule. If the test
+response is JSON, the agent suggests a [response check](/execution-model) on one
+of its fields. It also asks you before deleting anything.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `list_schedules` | List all schedules and keep-alives with their cron in plain English, timezone, whether they're enabled, the last run result, and the next run time. |
+| `get_schedule` | Get one schedule's full configuration by id. Header values that look like secrets are masked. |
+| `create_schedule` | Create a schedule that sends an HTTP request to a URL on a cron expression, with optional headers, body, retries, timeout, success codes, and response checks. |
+| `update_schedule` | Change a schedule. Send only the fields you want to change; everything else stays as it is. |
+| `pause_schedule` | Pause a schedule so it stops running until you resume it. |
+| `resume_schedule` | Resume a paused schedule. Its next run is worked out from now. |
+| `run_schedule_now` | Run a schedule once right now and return the run id. The run counts toward your monthly executions. |
+| `delete_schedule` | Permanently delete a schedule and its run history. Confirm with the user before calling this. |
+| `list_runs` | List a schedule's runs, newest first, with an optional status filter and paging. |
+| `get_run` | Get one run: its status, HTTP status code, duration, response body, and why it failed. |
+| `test_endpoint` | Send one test request to a URL and show the status, timing, body, and the result of each response check. Nothing is saved and it doesn't use an execution. |
+| `preview_cron` | Check a cron expression, describe it in plain English, and list its next 5 run times in a timezone. |
+| `create_keep_alive` | Ping a URL on a fixed interval so an app on a host that sleeps when idle stays awake. Pings don't use your monthly executions. |
+| `list_keep_alives` | List your keep-alive pings. |
+| `get_usage` | Show your plan, its limits, and how much of this month's executions you've used. |
+| `list_notification_channels` | List your alert channels (email, Slack, Discord, Telegram). Webhook URLs, bot tokens, and other secrets are never returned. |
+| `set_schedule_alerts` | Attach verified alert channels to a schedule and choose when they fire: on failure and recovery, on every success, both, or never. |
+
+Read-only tools are marked as read-only and `delete_schedule` is marked as
+destructive, so your client can ask you before anything changes.
+
+A few details:
+
+- `run_schedule_now` returns a run id right away. The run happens in the
+  background, so ask the agent to check it with `get_run` a few seconds later.
+- `test_endpoint` sends one real request to your URL. Test requests are rate
+  limited per account.
+- In `create_schedule` and `update_schedule`, `retries` is the number of retries
+  after the first attempt.
+- `list_schedules` reports the last run result from the schedule's failure
+  streak. For the full history, ask for the schedule's runs.
+- Times are in UTC unless a tool says otherwise.
+
+## Your API key and secrets
+
+Your client sends the key only to `mcp.cronho.st`, which uses it to call the
+Cronhost API for you. The MCP server doesn't store or log it.
+
+Header values whose name contains `auth`, `key`, `token`, `secret`, `cookie`, or
+`signature` (in any case) are masked in tool output as `••••` plus the last 4
+characters, so a schedule's `Authorization` header doesn't end up in your chat
+history. The agent can still set headers when it creates or updates a schedule.
+
+## Troubleshooting
+
+### 401: Missing API key
+
+The client didn't send a key. The server answers with:
+
+```json
+{ "error": "Missing API key. Create one at https://cronho.st/settings and send it as Authorization: Bearer <key>." }
+```
+
+Check that your client config has the `Authorization` header (or `x-api-key`)
+and restart the client.
+
+### "Cronhost rejected the API key"
+
+The key was sent, but it's wrong, disabled, or deleted. Tool calls return this
+message instead of results. Create a new key in
+[Settings, API keys](https://cronho.st/settings/api-keys) and update your client
+config.
+
+### Plan limit errors
+
+When a request goes over a plan limit, such as the number of schedules or how
+often a schedule may run, the tool returns the limit message with a link to
+[upgrade options](https://cronho.st/upgrade). Ask the agent for your usage
+(`get_usage`) to see where you stand, then change the request to fit, pause or
+delete another schedule, or upgrade. See [Plans](/plans) for the limits.
+
+### The agent doesn't see the tools
+
+Restart the client after editing its config. Most clients list connected MCP
+servers in their settings, or with an `/mcp` command in chat.
+
+## Claude.ai and ChatGPT
+
+Not yet. Those apps connect to remote servers with a browser sign-in instead of
+an API key, and support for them is coming with browser sign-in.
