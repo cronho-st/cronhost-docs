@@ -1,6 +1,6 @@
 ---
 title: "MCP server"
-description: "Create, test, and debug Cronhost schedules from Claude Code, Cursor, VS Code, or Codex"
+description: "Create, test, and debug Cronhost schedules from Claude, Claude Code, Cursor, VS Code, or Codex"
 ---
 
 # MCP server
@@ -38,6 +38,24 @@ Replace `<your API key>` with your key.
     ```bash
     claude mcp add --transport http cronhost https://mcp.cronho.st/mcp --header "Authorization: Bearer <your API key>"
     ```
+  </Tab>
+  <Tab title="Claude.ai">
+    In Claude, open **Customize**, then **Connectors**, and add a custom
+    connector with this URL:
+
+    ```text
+    https://mcp.cronho.st/mcp
+    ```
+
+    1. Under **Sign-in method**, choose **API key**.
+    2. Set **Send as** to **Authorization: Bearer** and paste your API key.
+    3. Click **Add**. In a chat, turn on Cronhost from the **+** menu, under
+       **Connectors**.
+
+    Once added, it also works in Claude Desktop and the Claude mobile apps. On
+    Claude's Free plan you can add one custom connector. On Team and Enterprise
+    plans, an owner adds it in Organization settings, and every member then
+    uses that same key, so use a key from an account meant to be shared.
   </Tab>
   <Tab title="Cursor">
     Add this to `~/.cursor/mcp.json`:
@@ -184,5 +202,6 @@ servers in their settings, or with an `/mcp` command in chat.
 
 ## Claude.ai and ChatGPT
 
-Not yet. Those apps connect to remote servers with a browser sign-in instead of
-an API key, and support for them is coming with browser sign-in.
+Claude.ai works today as a custom connector with your API key: see the
+**Claude.ai** tab above. ChatGPT connects to remote servers with a browser
+sign-in instead of an API key, and support for it is coming.
