@@ -1625,6 +1625,17 @@
             "nullable": true,
             "description": "When the current run of failures started, or null."
           },
+          "lastRun": {
+            "type": "object",
+            "nullable": true,
+            "description": "The latest run. Included in GET /schedules only; null if the schedule has never run.",
+            "properties": {
+              "status": { "type": "string", "example": "FAILED" },
+              "statusCode": { "type": "integer", "nullable": true, "example": 200 },
+              "atUtc": { "type": "string", "format": "date-time", "nullable": true },
+              "reason": { "type": "string", "nullable": true, "example": "Check failed: \"status\" should equal \"ok\" but was \"error\"" }
+            }
+          },
           "responseChecks": {
             "type": "array",
             "maxItems": 5,
