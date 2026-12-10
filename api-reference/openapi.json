@@ -687,6 +687,185 @@
         }
       }
     },
+    "/test-request": {
+      "post": {
+        "summary": "Test a Request",
+        "description": "Send one request to an endpoint now and get the response back, without saving anything. It takes the same fields as creating a schedule, so you can try a schedule's request and its response checks before you save them. Test requests don't count toward your monthly executions and are rate limited per account. The endpoint must be a public HTTP or HTTPS URL on its default port.",
+        "operationId": "testRequest",
+        "tags": [
+          "Schedules"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestRequest"
+              },
+              "examples": {
+                "jsonCheck": {
+                  "summary": "Check a JSON status field",
+                  "value": {
+                    "endpoint": "https://api.example.com/sync",
+                    "httpMethod": "GET",
+                    "responseChecks": [
+                      {
+                        "type": "json_equals",
+                        "path": "status",
+                        "value": "ok"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The request was sent. `data` has the response, or the reason no response came back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/TestRequestResult"
+                    },
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "success"
+                  ]
+                },
+                "example": {
+                  "data": {
+                    "ok": false,
+                    "statusCode": 200,
+                    "durationMs": 143,
+                    "body": "{\"status\":\"error\",\"message\":\"upstream timeout\"}",
+                    "truncated": false,
+                    "error": null,
+                    "checks": [
+                      {
+                        "rule": {
+                          "type": "json_equals",
+                          "path": "status",
+                          "value": "ok"
+                        },
+                        "passed": false,
+                        "reason": "\"status\" should equal \"ok\" but was \"error\""
+                      }
+                    ]
+                  },
+                  "success": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "429": {
+            "description": "Too many test requests from this account. Wait a minute and try again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before the next test request",
+                "schema": {
+                  "type": "integer",
+                  "example": 60
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                },
+                "example": {
+                  "error": {
+                    "message": "Too many test requests. Wait a minute and try again.",
+                    "code": "RATE_LIMITED"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/usage": {
+      "get": {
+        "summary": "Get Usage",
+        "description": "Your plan, its limits, and what the current UTC month has used. A `null` limit means unlimited. Limits come from your plan; see [Plans](/plans).",
+        "operationId": "getUsage",
+        "tags": [
+          "Usage"
+        ],
+        "responses": {
+          "200": {
+            "description": "Current plan limits and usage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Usage"
+                    },
+                    "success": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "success"
+                  ]
+                },
+                "example": {
+                  "data": {
+                    "plan": "free",
+                    "schedules": {
+                      "current": 2,
+                      "limit": 3
+                    },
+                    "keepAlives": {
+                      "current": 1,
+                      "limit": 3
+                    },
+                    "executions": {
+                      "used": 1840,
+                      "limit": 5000,
+                      "periodKey": "2026-12"
+                    },
+                    "minIntervalMinutes": 30,
+                    "responseChecksPerSchedule": 1
+                  },
+                  "success": true
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/UnauthorizedError"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/jobs": {
       "get": {
         "summary": "List Jobs",
@@ -1446,6 +1625,17 @@
             "nullable": true,
             "description": "When the current run of failures started, or null."
           },
+          "lastRun": {
+            "type": "object",
+            "nullable": true,
+            "description": "The latest run. Included in GET /schedules only; null if the schedule has never run.",
+            "properties": {
+              "status": { "type": "string", "example": "FAILED" },
+              "statusCode": { "type": "integer", "nullable": true, "example": 200 },
+              "atUtc": { "type": "string", "format": "date-time", "nullable": true },
+              "reason": { "type": "string", "nullable": true, "example": "Check failed: \"status\" should equal \"ok\" but was \"error\"" }
+            }
+          },
           "responseChecks": {
             "type": "array",
             "maxItems": 5,
@@ -1776,6 +1966,217 @@
               }
             ],
             "example": "ok"
+          }
+        }
+      },
+      "Usage": {
+        "type": "object",
+        "description": "Plan limits and current usage.",
+        "required": [
+          "plan",
+          "schedules",
+          "keepAlives",
+          "executions",
+          "minIntervalMinutes",
+          "responseChecksPerSchedule"
+        ],
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "free",
+              "hobby",
+              "starter",
+              "pro"
+            ],
+            "example": "free"
+          },
+          "schedules": {
+            "type": "object",
+            "description": "Enabled schedules, not counting keep-alives",
+            "required": [
+              "current",
+              "limit"
+            ],
+            "properties": {
+              "current": {
+                "type": "integer",
+                "description": "How many are enabled now"
+              },
+              "limit": {
+                "type": "integer",
+                "nullable": true,
+                "description": "The plan's limit. Null means unlimited."
+              }
+            }
+          },
+          "keepAlives": {
+            "type": "object",
+            "description": "Enabled keep-alives",
+            "required": [
+              "current",
+              "limit"
+            ],
+            "properties": {
+              "current": {
+                "type": "integer",
+                "description": "How many are enabled now"
+              },
+              "limit": {
+                "type": "integer",
+                "nullable": true,
+                "description": "The plan's limit. Null means unlimited."
+              }
+            }
+          },
+          "executions": {
+            "type": "object",
+            "description": "Runs this UTC month. Scheduled runs and manual triggers count; retries don't.",
+            "required": [
+              "used",
+              "limit",
+              "periodKey"
+            ],
+            "properties": {
+              "used": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer",
+                "nullable": true,
+                "description": "Null means unlimited"
+              },
+              "periodKey": {
+                "type": "string",
+                "description": "The UTC month, YYYY-MM",
+                "example": "2026-12"
+              }
+            }
+          },
+          "minIntervalMinutes": {
+            "type": "integer",
+            "description": "Shortest allowed gap, in minutes, between runs of one schedule"
+          },
+          "responseChecksPerSchedule": {
+            "type": "integer",
+            "description": "Response checks allowed on one schedule"
+          }
+        }
+      },
+      "TestRequest": {
+        "type": "object",
+        "description": "One request to send now. Same fields as CreateScheduleRequest.",
+        "required": [
+          "endpoint",
+          "httpMethod"
+        ],
+        "properties": {
+          "endpoint": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public HTTP or HTTPS URL on its default port",
+            "example": "https://api.example.com/sync"
+          },
+          "httpMethod": {
+            "type": "string",
+            "enum": [
+              "GET",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ]
+          },
+          "headers": {
+            "type": "string",
+            "description": "Request headers as a JSON object string, e.g. {\"Authorization\":\"Bearer ...\"}. The SDK takes an object."
+          },
+          "body": {
+            "type": "string",
+            "description": "Request body. Not sent with GET."
+          },
+          "timeoutSeconds": {
+            "type": "number",
+            "description": "Seconds to wait for a response, clamped to 1-300. Defaults to 10.",
+            "example": 10
+          },
+          "expectedStatusCodes": {
+            "type": "string",
+            "description": "Status codes that count as success, e.g. 200-299,410. Defaults to any status below 400."
+          },
+          "responseChecks": {
+            "type": "array",
+            "maxItems": 5,
+            "description": "Rules to evaluate against this response. Each one comes back in `checks`.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseCheck"
+            }
+          }
+        }
+      },
+      "ResponseCheckResult": {
+        "type": "object",
+        "required": [
+          "rule",
+          "passed"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "#/components/schemas/ResponseCheck"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why the rule failed. Absent when it passed."
+          }
+        }
+      },
+      "TestRequestResult": {
+        "type": "object",
+        "required": [
+          "ok",
+          "statusCode",
+          "durationMs",
+          "body",
+          "truncated",
+          "error"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "True when this response would count as a successful run: the status matches expectedStatusCodes and every response check passed."
+          },
+          "statusCode": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Null when no response came back"
+          },
+          "durationMs": {
+            "type": "integer",
+            "description": "Time until the response, or until the request gave up"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true,
+            "description": "Up to 64 KB of the response body"
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True when the body was cut off at 64 KB"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why no response came back (DNS, TLS, timeout, connection refused)"
+          },
+          "checks": {
+            "type": "array",
+            "description": "One result per rule, in order. Present when the request included responseChecks.",
+            "items": {
+              "$ref": "#/components/schemas/ResponseCheckResult"
+            }
           }
         }
       },
@@ -2145,6 +2546,10 @@
     {
       "name": "Schedule Notifications",
       "description": "Configure which outcomes notify you per schedule"
+    },
+    {
+      "name": "Usage",
+      "description": "Read your plan limits and this month's usage"
     }
   ]
 }
